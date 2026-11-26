@@ -1,4 +1,4 @@
-"""UberLLM SSE stream adapter: converts raw SSE events into normalized deltas."""
+"""MartLLM SSE stream adapter: converts raw SSE events into normalized deltas."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from symai.backend.transport import SSEEvent
 
 
-class UberLLMStreamAdapter:
+class MartLLMStreamAdapter:
     def process_event(self, event: SSEEvent) -> EngineStreamDelta:
         if event.data == "[DONE]":
             return EngineStreamDelta(done=True, raw=event)

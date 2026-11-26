@@ -3,39 +3,39 @@ from pathlib import Path
 
 import httpx
 
-from symai.backend.engines.neurosymbolic.uberllm.engine import (
-    UBERLLM_CHAT_COMPLETIONS_URL,
-    UberLLMEngine,
+from symai.backend.engines.neurosymbolic.martllm.engine import (
+    MARTLLM_CHAT_COMPLETIONS_URL,
+    MartLLMEngine,
 )
-from symai.backend.engines.neurosymbolic.uberllm.models import (
+from symai.backend.engines.neurosymbolic.martllm.models import (
     API_PINNED,
-    SUPPORTED_UBERLLM_MODELS,
-    UBERLLM_MODEL_SPECS,
-    UberLLMResponse,
-    uberllm_strip_prefix,
+    SUPPORTED_MARTLLM_MODELS,
+    MARTLLM_MODEL_SPECS,
+    MartLLMResponse,
+    martllm_strip_prefix,
 )
 from symai.components import MetadataTracker
 from tests.engines.mock_api import MockAPI
 from tests.engines.neurosymbolic.interface import NeurosymbolicEngineTestInterface
 
 
-class TestUberLLMEngine(NeurosymbolicEngineTestInterface):
-    engine_cls = UberLLMEngine
-    supported_models = tuple(SUPPORTED_UBERLLM_MODELS)
-    model_specs = UBERLLM_MODEL_SPECS
-    default_model = "uberllm:deepseek/deepseek-v4.1-flash"
-    response_cls = UberLLMResponse
-    wire_provider = "uberllm"
+class TestMartLLMEngine(NeurosymbolicEngineTestInterface):
+    engine_cls = MartLLMEngine
+    supported_models = tuple(SUPPORTED_MARTLLM_MODELS)
+    model_specs = MARTLLM_MODEL_SPECS
+    default_model = "martllm:deepseek/deepseek-v4.1-flash"
+    response_cls = MartLLMResponse
+    wire_provider = "martllm"
     wire_operation = "chat.completions.create"
-    wire_url = UBERLLM_CHAT_COMPLETIONS_URL
+    wire_url = MARTLLM_CHAT_COMPLETIONS_URL
     supports_streaming = True
     api_pinned = API_PINNED
 
     def spec_for(self, model):
-        return self.model_specs[uberllm_strip_prefix(model)]
+        return self.model_specs[martllm_strip_prefix(model)]
 
     def expected_wire_model(self, model=None):
-        return uberllm_strip_prefix(model or self.default_model)
+        return martllm_strip_prefix(model or self.default_model)
 
     def vision_messages(self, image_path):
         encoded = base64.b64encode(Path(image_path).read_bytes()).decode()
@@ -137,7 +137,7 @@ class TestUberLLMEngine(NeurosymbolicEngineTestInterface):
         assert output == ["2"]
         assert metadata["thinking"] == "Add one and one."
         raw_output = metadata["raw_output"]
-        assert isinstance(raw_output, UberLLMResponse)
+        assert isinstance(raw_output, MartLLMResponse)
         assert raw_output.choices[0].finish_reason == "stop"
         assert raw_output.usage.total_tokens == 15
 

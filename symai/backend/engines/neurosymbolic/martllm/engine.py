@@ -7,16 +7,16 @@ from copy import deepcopy
 
 from symai.backend.base import Engine
 from symai.backend.engines.neurosymbolic._prompts import render_chat_system_prompt
-from symai.backend.engines.neurosymbolic.uberllm.models import (
-    SUPPORTED_UBERLLM_MODELS,
-    UberLLMOptions,
-    UberLLMPayload,
-    UberLLMRequest,
-    UberLLMResponse,
-    uberllm_model_spec_for,
-    uberllm_strip_prefix,
+from symai.backend.engines.neurosymbolic.martllm.models import (
+    SUPPORTED_MARTLLM_MODELS,
+    MartLLMOptions,
+    MartLLMPayload,
+    MartLLMRequest,
+    MartLLMResponse,
+    martllm_model_spec_for,
+    martllm_strip_prefix,
 )
-from symai.backend.engines.neurosymbolic.uberllm.stream import UberLLMStreamAdapter
+from symai.backend.engines.neurosymbolic.martllm.stream import MartLLMStreamAdapter
 from symai.backend.settings import SYMAI_CONFIG
 from symai.backend.streaming import EngineStreamAccumulator
 from symai.backend.transport import (
@@ -29,10 +29,10 @@ from symai.prompts import strip_cache_breakpoints_from_messages
 
 logger = logging.getLogger(__name__)
 
-UBERLLM_CHAT_COMPLETIONS_URL = "https://api.uberllm.dev/v1/chat/completions"
+MARTLLM_CHAT_COMPLETIONS_URL = "https://api.martllm.com/v1/chat/completions"
 
 
-class UberLLMEngine(Engine):
+class MartLLMEngine(Engine):
     def __init__(
         self,
         api_key: str | None = None,
@@ -58,22 +58,22 @@ class UberLLMEngine(Engine):
         self.transport_client = None
 
     def id(self) -> str:
-        if self.model in SUPPORTED_UBERLLM_MODELS and self.api_key:
+        if self.model in SUPPORTED_MARTLLM_MODELS and self.api_key:
             return "neurosymbolic"
         return super().id()  # default to unregistered
 
     def api_max_context_tokens(self) -> int:
-        return uberllm_model_spec_for(self.model).context_tokens
+        return martllm_model_spec_for(self.model).context_tokens
 
     def api_max_response_tokens(self) -> int:
-        return uberllm_model_spec_for(self.model).response_tokens
+        return martllm_model_spec_for(self.model).response_tokens
 
     def compute_required_tokens(self, _messages: list[dict]) -> int:
-        msg = 'Method "compute_required_tokens" not implemented for UberLLMEngine.'
+        msg = 'Method "compute_required_tokens" not implemented for MartLLMEngine.'
         raise NotImplementedError(msg)
 
     def compute_remaining_tokens(self, _prompts: list[dict]) -> int:
-        msg = 'Method "compute_remaining_tokens" not implemented for UberLLMEngine.'
+        msg = 'Method "compute_remaining_tokens" not implemented for MartLLMEngine.'
         raise NotImplementedError(msg)
 
     def usage_record_from_metadata(self, metadata: dict) -> EngineUsageRecord:
@@ -94,41 +94,41 @@ class UberLLMEngine(Engine):
             },
         )
 
-    def build_request(self, argument) -> UberLLMRequest:
+    def build_request(self, argument) -> MartLLMRequest:
         allowed_request_kwargs = (
-            set(UberLLMPayload.model_fields)
-            | set(UberLLMOptions.model_fields)
+            set(MartLLMPayload.model_fields)
+            | set(MartLLMOptions.model_fields)
             | {"max_completion_tokens"}
         )
         payload_kwargs = self.collect_request_kwargs(argument, allowed_request_kwargs)
         option_kwargs = {
             key: payload_kwargs.pop(key)
-            for key in UberLLMOptions.model_fields
+            for key in MartLLMOptions.model_fields
             if key in payload_kwargs
         }
 
-        payload_kwargs["model"] = uberllm_strip_prefix(payload_kwargs.get("model", self.model))
-        uberllm_model_spec_for(payload_kwargs["model"])
+        payload_kwargs["model"] = martllm_strip_prefix(payload_kwargs.get("model", self.model))
+        martllm_model_spec_for(payload_kwargs["model"])
         payload_kwargs["messages"] = strip_cache_breakpoints_from_messages(
             argument.prop.prepared_input
         )
-        # NOTE: UberLLM's canonical field is max_tokens; accept max_completion_tokens
+        # NOTE: MartLLM's canonical field is max_tokens; accept max_completion_tokens
         # as an alias when max_tokens is absent.
         max_completion_tokens = payload_kwargs.pop("max_completion_tokens", None)
         if max_completion_tokens is not None and "max_tokens" not in payload_kwargs:
             payload_kwargs["max_tokens"] = max_completion_tokens
         # NOTE: core decorators default stop="" (meaning unset); an empty stop on the wire
-        # truncates generation at the first character. UberLLM omits stop when unset.
+        # truncates generation at the first character. MartLLM omits stop when unset.
         if not payload_kwargs.get("stop"):
             payload_kwargs["stop"] = None
 
         if payload_kwargs.get("stream"):
-            # NOTE: usage is required on UberLLMResponse (MetadataTracker reads it),
+            # NOTE: usage is required on MartLLMResponse (MetadataTracker reads it),
             # and streams only carry usage in the final chunk when include_usage is set.
             payload_kwargs.setdefault("stream_options", {"include_usage": True})
 
-        payload = UberLLMPayload.model_validate(payload_kwargs)
-        options = UberLLMOptions.model_validate(option_kwargs)
+        payload = MartLLMPayload.model_validate(payload_kwargs)
+        options = MartLLMOptions.model_validate(option_kwargs)
         request_options = options.model_dump(exclude_none=True)
 
         headers = {
@@ -137,13 +137,13 @@ class UberLLMEngine(Engine):
         }
         headers.update(request_options.get("extra_headers", {}))
 
-        return UberLLMRequest(
-            provider="uberllm",
+        return MartLLMRequest(
+            provider="martllm",
             operation="chat.completions.create",
             payload=payload,
             call_options=options,
             method="POST",
-            url=UBERLLM_CHAT_COMPLETIONS_URL,
+            url=MARTLLM_CHAT_COMPLETIONS_URL,
             headers=headers,
             params=request_options.get("extra_query"),
             timeout=request_options.get("timeout", self.client_timeout),
@@ -153,7 +153,7 @@ class UberLLMEngine(Engine):
     def forward(self, argument):
         if self.id() != "neurosymbolic":
             msg = (
-                "UberLLM engine is not configured. Please set a supported "
+                "MartLLM engine is not configured. Please set a supported "
                 "NEUROSYMBOLIC_ENGINE_MODEL and NEUROSYMBOLIC_ENGINE_API_KEY."
             )
             raise ValueError(msg)
@@ -162,7 +162,7 @@ class UberLLMEngine(Engine):
         response = self.call_request(request)
         return self.parse_response(response)
 
-    def call_request(self, request: UberLLMRequest):
+    def call_request(self, request: MartLLMRequest):
         max_retries = (
             self.client_max_retries if self.client_max_retries is not None else DEFAULT_RETRIES
         )
@@ -173,9 +173,9 @@ class UberLLMEngine(Engine):
             client=self.transport_client,
             max_retries=max_retries,
         )
-        return UberLLMResponse.model_validate(response.json())
+        return MartLLMResponse.model_validate(response.json())
 
-    def parse_response(self, response: UberLLMResponse):
+    def parse_response(self, response: MartLLMResponse):
         metadata: dict = {"raw_output": response}
         metadata = self._process_function_calls(response, metadata)
 
@@ -212,7 +212,7 @@ class UberLLMEngine(Engine):
         if prop.instance._kwargs.get("self_prompt", False) or prop.self_prompt:
             res = self.self_prompt({"user": user_prompt["content"], "system": system})
             if res is None:
-                msg = "Self-prompting failed for UberLLMEngine."
+                msg = "Self-prompting failed for MartLLMEngine."
                 raise ValueError(msg)
 
             user_prompt = {"role": "user", "content": res["user"]}
@@ -220,8 +220,8 @@ class UberLLMEngine(Engine):
 
         return system, user_prompt
 
-    def _collect_stream_response(self, request: UberLLMRequest, max_retries: int):
-        adapter = UberLLMStreamAdapter()
+    def _collect_stream_response(self, request: MartLLMRequest, max_retries: int):
+        adapter = MartLLMStreamAdapter()
         accumulator = EngineStreamAccumulator()
 
         for event in execute_engine_api_stream_events(
@@ -238,7 +238,7 @@ class UberLLMEngine(Engine):
         if accumulator.thinking:
             message["reasoning"] = accumulator.thinking
 
-        return UberLLMResponse.model_validate(
+        return MartLLMResponse.model_validate(
             {
                 "choices": [
                     {
@@ -254,7 +254,7 @@ class UberLLMEngine(Engine):
     def _prepare_raw_input(self, argument):
         value = argument.prop.processed_input
         if not value:
-            msg = "A prompt instruction is required for UberLLMEngine when raw_input is enabled."
+            msg = "A prompt instruction is required for MartLLMEngine when raw_input is enabled."
             raise ValueError(msg)
         if isinstance(value, list):
             return value
@@ -283,7 +283,7 @@ class UberLLMEngine(Engine):
 
         return thinking_content, cleaned_outputs
 
-    def _process_function_calls(self, response: UberLLMResponse, metadata: dict) -> dict:
+    def _process_function_calls(self, response: MartLLMResponse, metadata: dict) -> dict:
         message = response.choices[0].message
         if not message.tool_calls:
             return metadata
