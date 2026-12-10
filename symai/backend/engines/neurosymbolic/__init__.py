@@ -23,6 +23,13 @@ from symai.backend.engines.neurosymbolic.groq import (
     SUPPORTED_REASONING_MODELS as GROQ_REASONING_MODELS,
 )
 from symai.backend.engines.neurosymbolic.groq import GroqEngine
+from symai.backend.engines.neurosymbolic.nodecode import (
+    SUPPORTED_CHAT_MODELS as NODECODE_CHAT_MODELS,
+)
+from symai.backend.engines.neurosymbolic.nodecode import (
+    SUPPORTED_REASONING_MODELS as NODECODE_REASONING_MODELS,
+)
+from symai.backend.engines.neurosymbolic.nodecode import NodecodeEngine
 from symai.backend.engines.neurosymbolic.openai import SUPPORTED_OPENAI_MODELS as OPENAI_MODELS
 from symai.backend.engines.neurosymbolic.openai import OpenAIEngine
 from symai.backend.engines.neurosymbolic.openrouter import (
@@ -55,6 +62,8 @@ ENGINE_MAPPING = {
     **dict.fromkeys(OPENROUTER_REASONING_MODELS, OpenRouterEngine),
     **dict.fromkeys(ORCAROUTER_CHAT_MODELS, OrcaRouterEngine),
     **dict.fromkeys(ORCAROUTER_REASONING_MODELS, OrcaRouterEngine),
+    **dict.fromkeys(NODECODE_CHAT_MODELS, NodecodeEngine),
+    **dict.fromkeys(NODECODE_REASONING_MODELS, NodecodeEngine),
 }
 
 __all__ = [
@@ -67,6 +76,8 @@ __all__ = [
     "GOOGLE_CHAT_MODELS",
     "GOOGLE_REASONING_MODELS",
     "GROQ_REASONING_MODELS",
+    "NODECODE_CHAT_MODELS",
+    "NODECODE_REASONING_MODELS",
     "OPENAI_MODELS",
     "OPENROUTER_CHAT_MODELS",
     "OPENROUTER_REASONING_MODELS",
@@ -76,6 +87,7 @@ __all__ = [
     "DeepseekEngine",
     "GoogleEngine",
     "GroqEngine",
+    "NodecodeEngine",
     "OpenAIEngine",
     "OpenRouterEngine",
     "OrcaRouterEngine",
